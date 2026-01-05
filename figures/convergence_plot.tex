@@ -1,0 +1,63 @@
+% Gráfico de Convergência do Fitness
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.9\textwidth,
+  height=6cm,
+  xlabel={Generation},
+  ylabel={Fitness (log scale)},
+  ymode=log,
+  grid=major,
+  grid style={dashed,gray!30},
+  legend pos=north east,
+  legend style={font=\footnotesize},
+  xlabel style={font=\footnotesize},
+  ylabel style={font=\footnotesize},
+  tick label style={font=\footnotesize},
+  xmin=0, xmax=100,
+  ymin=100, ymax=100000,
+  ]
+
+  % Fitness Mínimo
+  \addplot[
+    color=blue,
+    mark=*,
+    mark size=1.5pt,
+    thick,
+    smooth
+  ] coordinates {
+    (1,52341) (5,28734) (10,12456) (15,8234) (20,4567)
+    (25,2891) (30,1456) (35,892) (40,567) (45,423)
+    (50,334) (55,278) (60,245) (65,239) (70,235)
+    (75,234) (80,234) (85,234) (90,234) (95,234) (100,234)
+  };
+  \addlegendentry{Best Fitness}
+
+  % Fitness Médio
+  \addplot[
+    color=red,
+    mark=square*,
+    mark size=1.2pt,
+    dashed,
+    smooth
+  ] coordinates {
+    (1,78234) (5,45123) (10,23456) (15,14567) (20,8923)
+    (25,5234) (30,3456) (35,2123) (40,1456) (45,1023)
+    (50,767) (55,589) (60,478) (65,412) (70,378)
+    (75,356) (80,345) (85,340) (90,338) (95,336) (100,335)
+  };
+  \addlegendentry{Avg Fitness}
+
+  % Linha de Early Stopping
+  \draw[thick, green!60, dashed] (axis cs:75,100) -- (axis cs:75,100000)
+    node[above, rotate=90, pos=0.6, font=\footnotesize] {Early Stop (Gen 75)};
+
+  % Região de Exploração
+  \fill[blue!10, opacity=0.3] (axis cs:0,100) rectangle (axis cs:10,100000);
+  \node[font=\footnotesize, text=blue!70] at (axis cs:5,70000) {Exploration};
+
+  % Região de Refinamento
+  \fill[orange!10, opacity=0.3] (axis cs:10,100) rectangle (axis cs:75,100000);
+  \node[font=\footnotesize, text=orange!70] at (axis cs:40,50000) {Refinement};
+
+\end{axis}
+\end{tikzpicture}

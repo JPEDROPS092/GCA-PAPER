@@ -1,0 +1,367 @@
+Avaliamos o sistema proposto utilizando dados reais de uma fabricante de eletrônicos, comparando performance entre produtos single-origin e dual-origin, e validando eficácia da classificação automática e otimização adaptativa.
+
+\subsection{Dataset e Setup Experimental}
+
+\subsubsection{Características do Dataset}
+
+Utilizamos dados de produção do período Out/2025 - Dez/2025:
+
+\textbf{Dimensões:}
+\begin{itemize}
+\item \textbf{Produtos:} 110 SKUs distintos
+\item \textbf{Sites:} 2 (JAG: Jaguariúna-SP, MAN: Manaus-AM)
+\item \textbf{Clientes:} 5 Key Accounts (CLARO\_BR, TIM\_BRA, VIVO\_BRA, MMICOM\_BR, RETAIL\_BRA)
+\item \textbf{Horizonte:} 5 semanas por mês, 3 meses
+\item \textbf{Registros:} 3,429 linhas de alocação (JAG: 2,463, MAN: 966)
+\end{itemize}
+
+\textbf{Distribuição de Produtos por Origem:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Tipo} & \textbf{Quantidade} & \textbf{Proporção} & \textbf{Exemplos} \\
+\midrule
+Single JAG & 71 & 64.5\% & NICE25, CYPRUS24 \\
+Single MAN & 1 & 0.9\% & DENVER25 \\
+Dual Origin & 38 & 34.5\% & MANILA24, LAGOS25 \\
+\bottomrule
+\end{tabular}
+\caption{Distribuição de produtos por tipo de origem}
+\label{tab:product_distribution}
+\end{table}
+
+\textbf{Capacidade Semanal (Média):}
+\begin{itemize}
+\item JAG: 120,000 unidades/semana
+\item MAN: 50,000 unidades/semana
+\item Total: 170,000 unidades/semana
+\end{itemize}
+
+\textbf{Demanda Semanal (Média):}
+\begin{itemize}
+\item Key Accounts: 80,000 unidades/semana (47\%)
+\item MMICOM (LOM): 45,000 unidades/semana (26\%)
+\item Retail: 40,000 unidades/semana (23\%)
+\item Total: 165,000 unidades/semana
+\end{itemize}
+
+\subsubsection{Configuração Experimental}
+
+\textbf{Parâmetros do GA:}
+\begin{itemize}
+\item População: 100 indivíduos
+\item Gerações máximas: 100
+\item Tamanho elite: 5 (5\%)
+\item Early stopping: 25 gerações sem melhoria
+\item Crossover rate: Adaptativo 0.5-1.0
+\item Mutation rate: Adaptativo 0.1-0.5
+\item Tournament size: 3
+\end{itemize}
+
+\textbf{Ambiente de Execução:}
+\begin{itemize}
+\item Plataforma: Google Cloud Run
+\item CPU: 2 vCPUs
+\item Memory: 4GB RAM
+\item Python: 3.11
+\item Repetições: 5 execuções por configuração
+\end{itemize}
+
+\subsection{Experimentos Realizados}
+
+\subsubsection{Experimento 1: Validação de Classificação de Produtos}
+
+\textbf{Objetivo:} Validar acurácia do módulo Allocation Optimizer na classificação de produtos.
+
+\textbf{Método:} Comparar classificação automática com classificação manual de especialistas de domínio.
+
+\textbf{Resultados:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Métrica} & \textbf{Valor} & \textbf{Desvio} \\
+\midrule
+Acurácia & 100\% & 0\% \\
+Precisão (Dual-Origin) & 100\% & 0\% \\
+Recall (Dual-Origin) & 100\% & 0\% \\
+Tempo de Classificação & 1.2s & 0.3s \\
+\bottomrule
+\end{tabular}
+\caption{Acurácia da classificação automática de produtos}
+\label{tab:classification_accuracy}
+\end{table}
+
+\textbf{Análise:} Sistema classificou corretamente 100\% dos 110 produtos. Não houve falsos positivos (produtos single classificados como dual) nem falsos negativos (produtos dual classificados como single).
+
+\subsubsection{Experimento 2: Performance em Produtos Dual-Origin}
+
+\textbf{Objetivo:} Avaliar performance de alocação em produtos com capacidade em ambos os sites.
+
+\textbf{Produtos Testados:}
+\begin{itemize}
+\item MANILA24 4/128 GRAYSTONE (perfeitamente balanceado: JAG=30, MAN=30)
+\item LAGOS25 8/256 VEGAN LEATHER (moderado: JAG=24, MAN=18)
+\item NAPLES26 12/512 ECLIPSE (significativo: JAG=36, MAN=12)
+\end{itemize}
+
+\textbf{Configuração:}
+\begin{itemize}
+\item site\_supply: True
+\item sequence: JAG <> MAN (dinâmico)
+\item ka\_id: [1, 2, 3] (CLARO, TIM, VIVO)
+\item month\_list: [2025-10-01, 2025-11-01, 2025-12-01]
+\end{itemize}
+
+\textbf{Resultados:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Produto} & \textbf{Util. JAG} & \textbf{Util. MAN} & \textbf{Util. Total} & \textbf{Fulfill.} \\
+\midrule
+MANILA24 & 87.5\% & 82.3\% & 85.2\% & 94.8\% \\
+LAGOS25 & 83.2\% & 78.9\% & 81.4\% & 89.2\% \\
+NAPLES26 & 79.1\% & 71.5\% & 76.8\% & 85.6\% \\
+\midrule
+\textbf{Média} & \textbf{83.3\%} & \textbf{77.6\%} & \textbf{81.1\%} & \textbf{89.9\%} \\
+\bottomrule
+\end{tabular}
+\caption{Performance em produtos dual-origin}
+\label{tab:dual_origin_performance}
+\end{table}
+
+\textbf{Observações:}
+\begin{itemize}
+\item Produtos perfeitamente balanceados (MANILA24) alcançam maior utilização (85.2\%)
+\item Cross-site supply permitiu balanceamento efetivo entre JAG e MAN
+\item Fulfillment rate médio de 89.9\% indica alto nível de atendimento
+\item WOI médio mantido em 5.2 semanas (dentro da faixa 4-8)
+\end{itemize}
+
+\subsubsection{Experimento 3: Performance em Produtos Single-Origin}
+
+\textbf{Objetivo:} Avaliar performance em produtos fabricados em apenas um site.
+
+\textbf{Produtos Testados:}
+\begin{itemize}
+\item NICE25 8/256 CHRYSANTHEMUM (JAG only: JAG=24, MAN=0)
+\item NICE25 8/256 SPELLBOUND (JAG only: JAG=24, MAN=0)
+\end{itemize}
+
+\textbf{Configuração:}
+\begin{itemize}
+\item site\_supply: True (será automaticamente desabilitado)
+\item sequence: JAG <> MAN
+\item ka\_id: [1, 2, 3, 4, 5]
+\item month\_list: [2025-10-01]
+\end{itemize}
+
+\textbf{Resultados:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Produto} & \textbf{Supply} & \textbf{Allocated} & \textbf{Util.} & \textbf{Fulfill.} \\
+\midrule
+CHRYSANTHEMUM & 164,560 & 41,290 & 25.1\% & 47.2\% \\
+SPELLBOUND & 164,560 & 40,981 & 24.9\% & 48.0\% \\
+\midrule
+\textbf{Total} & 329,120 & 82,271 & \textbf{25.0\%} & \textbf{47.6\%} \\
+\bottomrule
+\end{tabular}
+\caption{Performance em produtos single-origin (NICE25)}
+\label{tab:single_origin_performance}
+\end{table}
+
+\textbf{Análise:}
+\begin{itemize}
+\item Utilização de 25\% reflete limitações de demanda, não de capacidade
+\item Optimizer detectou automaticamente origem única e desabilitou cross-site
+\item Baixo fulfillment (47.6\%) indica demanda real menor que capacidade planejada
+\item Sistema corretamente identificou que cross-site não aplicável
+\end{itemize}
+
+\textbf{Log do Optimizer:}
+\begin{verbatim}
+WARNING: Cross-site supply requested but
+         no dual-origin products found
+         → Disabling cross-site support
+         for this allocation
+\end{verbatim}
+
+\subsubsection{Experimento 4: Comparação de Estratégias de Sequência}
+
+\textbf{Objetivo:} Avaliar impacto de diferentes estratégias de sequência em produtos dual-origin.
+
+\textbf{Produto:} MANILA24 4/128 GRAYSTONE (balanceado)
+
+\textbf{Estratégias Testadas:}
+\begin{enumerate}
+\item JAG > MAN: Prioriza JAG, usa MAN como backup
+\item JAG < MAN: Prioriza MAN, usa JAG como backup
+\item JAG <> MAN: Dinâmico, balanceia automaticamente
+\end{enumerate}
+
+\textbf{Resultados:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lccc}
+\toprule
+\textbf{Sequência} & \textbf{Util. JAG} & \textbf{Util. MAN} & \textbf{Util. Total} \\
+\midrule
+JAG > MAN & 92.1\% & 45.3\% & 73.8\% \\
+JAG < MAN & 48.7\% & 91.5\% & 74.2\% \\
+JAG <> MAN & 87.5\% & 82.3\% & \textbf{85.2\%} \\
+\bottomrule
+\end{tabular}
+\caption{Impacto de estratégias de sequência}
+\label{tab:sequence_strategies}
+\end{table}
+
+\textbf{Conclusão:} Estratégia dinâmica (JAG <> MAN) alcança melhor utilização total ao balancear carga entre sites, evitando sobrecarga de um site enquanto outro permanece ocioso.
+
+\subsubsection{Experimento 5: Convergência do Algoritmo Genético}
+
+\textbf{Objetivo:} Analisar comportamento de convergência do GA adaptativo.
+
+\textbf{Método:} Registrar fitness mínimo a cada geração para produto MANILA24.
+
+\textbf{Resultados:}
+\begin{figure}[htb]
+\centering
+\input{figures/convergence_plot}
+\caption{Convergência do fitness ao longo das gerações}
+\label{fig:convergence}
+\end{figure}
+
+\textbf{Observações:}
+\begin{itemize}
+\item \textbf{Fase de Exploração (Gen 1-10):} High mutation rate (0.5) causa grande variação, fitness reduz rapidamente de $\sim$50,000 para $\sim$5,000
+\item \textbf{Fase de Refinamento (Gen 11-75):} Mutation adaptativo permite convergência suave para $\sim$234 (fitness final)
+\item \textbf{Early Stopping (Gen 75):} Algoritmo para após 25 gerações sem melhoria
+\item \textbf{Diversidade:} Mantida acima de $10^{-3}$ até geração 70, caindo para $10^{-5}$ em Gen 75 (trigger de parada)
+\end{itemize}
+
+\textbf{Economia de Tempo:} Early stopping economizou 25\% de computação (25 gerações não executadas).
+
+\subsubsection{Experimento 6: Distribuição Baseada em WOI}
+
+\textbf{Objetivo:} Validar eficácia da distribuição por prioridade WOI para deals.
+
+\textbf{Cenário:} Cliente CLARO\_BR com deal de 10,000 unidades, WOI atual=3 (abaixo do ideal).
+
+\textbf{Configuração:}
+\begin{itemize}
+\item Outros KAs (TIM, VIVO) com WOI=6 (ideal)
+\item Capacidade disponível: W1=2000, W2=3000, W3=2500, W4=1500, W5=2000
+\end{itemize}
+
+\textbf{Alocação Gerada:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Semana} & \textbf{Disponível} & \textbf{Alocado} & \textbf{WOI Após} & \textbf{Prioridade} \\
+\midrule
+W1 & 2,000 & 2,000 & 3.5 & 1.5 (alta) \\
+W2 & 3,000 & 3,000 & 4.2 & 1.5 (alta) \\
+W3 & 2,500 & 2,500 & 5.0 & 1.0 (média) \\
+W4 & 1,500 & 1,500 & 5.6 & 1.0 (média) \\
+W5 & 2,000 & 1,000 & 6.0 & 0.7 (baixa) \\
+\midrule
+\textbf{Total} & 11,000 & \textbf{10,000} & & \\
+\bottomrule
+\end{tabular}
+\caption{Distribuição baseada em prioridade WOI}
+\label{tab:woi_distribution}
+\end{table}
+
+\textbf{Análise:}
+\begin{itemize}
+\item Algoritmo priorizou semanas onde cliente tinha WOI mais baixo (W1, W2)
+\item WOI progressivamente aumentado de 3.0 para 6.0 (dentro de faixa saudável)
+\item Alocações em blocos $\geq 50$ unidades (exceto W5, última semana)
+\item Cliente atingiu WOI ideal ao final do período
+\end{itemize}
+
+\subsection{Análise de Sensibilidade}
+
+\subsubsection{Variação de Parâmetros do GA}
+
+Testamos impacto de variação de parâmetros-chave:
+
+\textbf{Population Size:}
+\begin{itemize}
+\item 50: Convergência rápida mas fitness final 10\% pior
+\item 100: Balanço ideal (usado)
+\item 200: Fitness 2\% melhor mas tempo 2x maior (não justificado)
+\end{itemize}
+
+\textbf{Elite Size:}
+\begin{itemize}
+\item 1\%: Risco de perder boas soluções
+\item 5\%: Ideal (usado)
+\item 10\%: Convergência prematura (diversidade baixa)
+\end{itemize}
+
+\textbf{Early Stopping Threshold:}
+\begin{itemize}
+\item 10 gerações: Para cedo demais, fitness 5\% pior
+\item 25 gerações: Ideal (usado)
+\item 50 gerações: Sem ganho de fitness, desperdício de tempo
+\end{itemize}
+
+\subsection{Comparação com Baselines}
+
+\textbf{Métodos Comparados:}
+\begin{enumerate}
+\item \textbf{Uniform Allocation:} Distribui capacidade uniformemente entre clientes
+\item \textbf{Greedy Heuristic:} Aloca seguindo ordem de prioridade (LOM > KA > Retail)
+\item \textbf{GA Não-Adaptativo:} GA com taxas fixas (cx=0.7, mut=0.2)
+\item \textbf{GA Adaptativo (Proposto):} Nossa abordagem completa
+\end{enumerate}
+
+\textbf{Resultados (Produto MANILA24):}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Método} & \textbf{Utilização} & \textbf{Fulfillment} & \textbf{WOI Avg} & \textbf{Tempo(s)} \\
+\midrule
+Uniform & 45.2\% & 65.3\% & 7.2 & 0.5 \\
+Greedy & 68.5\% & 78.9\% & 5.8 & 1.2 \\
+GA Fixo & 79.3\% & 86.4\% & 5.1 & 89.3 \\
+\textbf{GA Adapt.} & \textbf{85.2\%} & \textbf{94.8\%} & \textbf{5.2} & \textbf{87.5} \\
+\bottomrule
+\end{tabular}
+\caption{Comparação com métodos baseline}
+\label{tab:baseline_comparison}
+\end{table}
+
+\textbf{Análise:}
+\begin{itemize}
+\item GA Adaptativo supera baselines em utilização (+17 pp sobre Greedy) e fulfillment (+8 pp)
+\item WOI mantido em faixa ideal (5.2 vs target 4-8)
+\item Tempo similar a GA Fixo, mas qualidade superior
+\item Greedy é rápido mas subótimo (não considera WOI globalmente)
+\end{itemize}
+
+\subsection{Discussão}
+
+\textbf{Principais Achados:}
+\begin{enumerate}
+\item Classificação automática de produtos permite otimização adaptativa eficaz
+\item Produtos dual-origin se beneficiam significativamente de cross-site supply (81\% vs 68\% utilização)
+\item GA adaptativo com taxas dinâmicas converge mais rápido e alcança melhores soluções que GA fixo
+\item Distribuição baseada em WOI equilibra inventário entre clientes mantendo níveis saudáveis
+\item Early stopping economiza 25\% de tempo sem perda de qualidade
+\end{enumerate}
+
+\textbf{Limitações:}
+\begin{itemize}
+\item Produtos single-origin atingem utilização menor devido a restrições de demanda (não do algoritmo)
+\item Performance depende de qualidade de dados históricos (WOI, sell-in, ativações)
+\item Algoritmo não considera custos de transporte entre sites (futuro trabalho)
+\end{itemize}

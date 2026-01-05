@@ -1,0 +1,113 @@
+% Fluxograma do Algoritmo Genético Adaptativo
+\begin{tikzpicture}[
+  node distance=1.2cm and 1.5cm,
+  process/.style={
+    rectangle,
+    draw=blue!60,
+    fill=blue!15,
+    thick,
+    minimum width=4cm,
+    minimum height=0.8cm,
+    align=center,
+    rounded corners=2pt,
+    font=\footnotesize
+  },
+  decision/.style={
+    diamond,
+    draw=red!60,
+    fill=red!15,
+    thick,
+    minimum width=3.5cm,
+    minimum height=1.2cm,
+    align=center,
+    font=\footnotesize,
+    aspect=2
+  },
+  startstop/.style={
+    rectangle,
+    draw=green!60,
+    fill=green!15,
+    thick,
+    minimum width=3cm,
+    minimum height=0.8cm,
+    align=center,
+    rounded corners=10pt,
+    font=\footnotesize\bfseries
+  },
+  arrow/.style={
+    ->,
+    >=stealth,
+    thick,
+    draw=black!70
+  }
+]
+
+% Start
+\node[startstop] (start) {START};
+
+% Initialization
+\node[process, below=of start] (init) {Initialize Population\\(Heuristic Constructive)};
+
+% Main Loop Start
+\node[process, below=of init] (eval) {Evaluate Fitness\\(Penalties)};
+
+\node[process, below=of eval] (elite) {Select Elite (5\%)};
+
+% Adaptive Parameters
+\node[process, below=of elite] (adapt) {Calculate Adaptive Rates\\cx\_rate, mut\_rate};
+
+% Genetic Operators
+\node[process, below=of adapt] (select) {Selection\\(Tournament size=3)};
+
+\node[process, below=of select] (crossover) {Crossover\\(Uniform, rate=cx\_rate)};
+
+\node[process, below=of crossover] (mutation) {Mutation\\(Uniform Int, rate=mut\_rate)};
+
+\node[process, below=of mutation] (combine) {Combine\\(Offspring + Elite)};
+
+% Termination Check
+\node[decision, below=of combine] (stop) {Stop?\\(Gen $\geq$ 100 OR\\NoImprove $\geq$ 25 OR\\Diversity $<$ 10$^{-5}$)};
+
+% Fine-Tuning
+\node[process, below=2.5cm of stop] (finetune) {Fine-Tune\\(Rounding + Constraints)};
+
+% End
+\node[startstop, below=of finetune] (end) {RETURN Best};
+
+% Arrows - Main Flow
+\draw[arrow] (start) -- (init);
+\draw[arrow] (init) -- (eval);
+\draw[arrow] (eval) -- (elite);
+\draw[arrow] (elite) -- (adapt);
+\draw[arrow] (adapt) -- (select);
+\draw[arrow] (select) -- (crossover);
+\draw[arrow] (crossover) -- (mutation);
+\draw[arrow] (mutation) -- (combine);
+\draw[arrow] (combine) -- (stop);
+\draw[arrow] (stop) -- node[right,font=\footnotesize] {Yes} (finetune);
+\draw[arrow] (finetune) -- (end);
+
+% Loop Back
+\draw[arrow] (stop.east) -- ++(2,0) node[above,font=\footnotesize,pos=0.5] {No} |- (eval.east);
+
+% Annotations - Left Side
+\node[font=\footnotesize\itshape, text width=3cm, align=left, left=1.5cm of adapt] (ann1) {
+  \textbf{Exploration Phase}\\
+  Gen 1-10: mut=0.5\\
+  \\
+  \textbf{Refinement Phase}\\
+  Gen 11+: adaptive
+};
+
+% Annotations - Right Side
+\node[font=\footnotesize\itshape, text width=3.5cm, align=left, right=1cm of mutation] (ann2) {
+  \textbf{Crossover Rate:}\\
+  $cx = 1.0 - 0.5 \times \frac{gen}{100}$\\
+  \\
+  \textbf{Mutation Rate:}\\
+  Low diversity: $2 \times base$\\
+  Early gen: $1.5 \times base$\\
+  Late gen: $0.5 \times base$
+};
+
+\end{tikzpicture}

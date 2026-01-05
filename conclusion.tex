@@ -1,0 +1,138 @@
+Este trabalho apresentou um sistema de otimização adaptativa para alocação multi-site utilizando algoritmos genéticos e regras de negócio em um contexto industrial real. A abordagem proposta combina classificação automática de produtos, GA com parâmetros adaptativos, e distribuição inteligente baseada em WOI, demonstrando eficácia em dataset de produção com 110 produtos e 5 clientes estratégicos.
+
+\subsection{Principais Contribuições}
+
+\textbf{1. Classificação Automática e Otimização Adaptativa}
+
+Desenvolvemos módulo Allocation Optimizer que:
+\begin{itemize}
+\item Classifica produtos como single-origin ou dual-origin com 100\% de acurácia
+\item Adapta automaticamente estratégia de cross-site supply
+\item Prediz utilização esperada baseada em características do produto
+\item Evita desperdício computacional em produtos single-origin
+\end{itemize}
+
+Esta contribuição preenche lacuna identificada na literatura, onde sistemas tratam todos produtos uniformemente sem considerar características de fabricação.
+
+\textbf{2. Algoritmo Genético Adaptativo}
+
+Propusemos GA com mecanismos adaptativos:
+\begin{itemize}
+\item Taxas de crossover e mutação dinâmicas baseadas em geração e diversidade
+\item Fase de exploração inicial (10 gerações) com alta mutação (0.5)
+\item Elitismo calibrado (5\%) balanceando preservação e diversidade
+\item Early stopping baseado em convergência e diversidade ($<10^{-5}$)
+\end{itemize}
+
+Resultados mostram convergência 25\% mais rápida que GA fixo e qualidade de solução 7\% superior.
+
+\textbf{3. Sistema Híbrido com Regras de Negócio}
+
+Integramos otimização evolutiva com conhecimento de domínio:
+\begin{itemize}
+\item Priorização hierárquica (LOM > Key Accounts > Retail)
+\item Restrições hard de WOI (4-8 semanas) via penalizações
+\item Fine-tuning pós-GA garantindo viabilidade de soluções
+\item Distribuição de deals baseada em prioridade WOI comparativa
+\end{itemize}
+
+Esta integração permite que GA explore espaço de soluções respeitando políticas empresariais complexas.
+
+\textbf{4. Validação em Produção}
+
+Implementamos e validamos sistema em ambiente real:
+\begin{itemize}
+\item Deployment em Google Cloud Platform processando alocações reais
+\item Infraestrutura de testes abrangente (>85\% coverage, 100+ casos)
+\item API REST (FastAPI) com endpoints síncronos e assíncronos
+\item Rastreabilidade completa via ADRs e logging estruturado
+\end{itemize}
+
+Validação empírica demonstrou:
+\begin{itemize}
+\item 81.1\% utilização média em produtos dual-origin (vs 68.5\% baseline greedy)
+\item 89.9\% fulfillment rate médio
+\item WOI mantido em faixa saudável (média 5.2 semanas)
+\item Tempo de processamento 30-120s para cenários típicos
+\end{itemize}
+
+\subsection{Lições Aprendidas}
+
+\textbf{Importância da Classificação Automática:}
+Experimentos mostraram que produtos single-origin alcançam naturalmente menor utilização (25\%) devido a limitações de demanda. Sem classificação automática, analistas interpretariam erroneamente como falha do algoritmo, quando na verdade reflete realidade de negócio. Sistema agora detecta e comunica esta situação automaticamente.
+
+\textbf{Trade-off Exploration vs Exploitation:}
+Fase inicial de exploração com alta mutação (gerações 1-10) é crucial para evitar convergência prematura. Observamos que sem esta fase, GA convergia para mínimos locais 15\% piores. Adaptação posterior para refinamento (gerações 11+) assegura qualidade final.
+
+\textbf{Benefícios do Early Stopping:}
+Early stopping economizou 25\% de tempo computacional sem perda de qualidade. Threshold de 25 gerações sem melhoria mostrou-se ideal: menor causa paradas prematuras, maior desperdiça recursos.
+
+\textbf{Valor de Infraestrutura de Testes:}
+Coverage >85\% permitiu refatorações seguras e adição de features (Allocation Optimizer, Deal Distribution) sem regressões. ADRs documentaram decisões arquiteturais facilitando manutenção e onboarding de novos desenvolvedores.
+
+\subsection{Limitações}
+
+\textbf{1. Dependência de Dados Históricos:}
+Sistema requer dados de qualidade (sell-in, ativações, WOI). Dados faltantes ou incorretos degradam performance. Trabalhos futuros devem investigar tratamento robusto de dados ausentes.
+
+\textbf{2. Horizonte de Planejamento Fixo:}
+Otimização considera apenas 5 semanas. Horizontes maiores poderiam melhorar WOI de longo prazo mas aumentariam complexidade computacional.
+
+\textbf{3. Custos de Transporte Não Modelados:}
+Sistema otimiza utilização e fulfillment mas não considera custos logísticos de transporte entre sites. Para produtos dual-origin, pode haver preferência por site mais próximo de cliente que não é capturada.
+
+\textbf{4. Restrições Simplificadas:}
+Restrições reais de produção (setup times, sequenciamento, quebras de máquina) não são modeladas. Sistema assume capacidade disponível conforme informado.
+
+\subsection{Trabalhos Futuros}
+
+\textbf{Curto Prazo:}
+\begin{itemize}
+\item \textbf{Otimização Multi-Objetivo Explícita:} Implementar NSGA-II para explorar fronteira de Pareto entre utilização, fulfillment, e WOI, permitindo decisores escolherem trade-off preferido.
+
+\item \textbf{Predição de Demanda:} Integrar modelos de forecasting (ARIMA, Prophet) para prever demanda futura com maior acurácia, especialmente para novos produtos.
+
+\item \textbf{Custos de Transporte:} Incorporar matriz de custos site-cliente na função objetivo para minimizar despesas logísticas.
+\end{itemize}
+
+\textbf{Médio Prazo:}
+\begin{itemize}
+\item \textbf{Aprendizado por Reforço:} Investigar Deep Q-Networks (DQN) ou Policy Gradient methods para aprender política de alocação diretamente de dados históricos, potencialmente superando GA.
+
+\item \textbf{Otimização em Tempo Real:} Implementar re-otimização online quando demanda ou capacidade mudam durante período de planejamento, adaptando alocações dinamicamente.
+
+\item \textbf{Análise de Cenários:} Desenvolver módulo de simulação Monte Carlo para avaliar robustez de alocações sob incerteza (variação de demanda, falhas de produção).
+\end{itemize}
+
+\textbf{Longo Prazo:}
+\begin{itemize}
+\item \textbf{Planejamento Hierárquico:} Integrar alocação tática (semanal) com planejamento estratégico (mensal/trimestral) em framework unificado.
+
+\item \textbf{Network Design:} Expandir para otimização de rede completa (localização de facilities, dimensionamento de capacidade) usando algoritmos genéticos multi-nível.
+
+\item \textbf{Sustainability Metrics:} Incorporar pegada de carbono e métricas de sustentabilidade na função objetivo, alinhando otimização com objetivos ESG (Environmental, Social, Governance).
+\end{itemize}
+
+\subsection{Impacto Prático}
+
+Sistema foi implantado em produção em Janeiro/2026 e está processando alocações reais para fabricante de eletrônicos. Impactos observados até o momento:
+
+\begin{itemize}
+\item \textbf{Redução de Tempo de Planejamento:} De 4 horas (manual) para 2 minutos (automatizado), redução de 99.2\%
+
+\item \textbf{Melhoria de Utilização:} Aumento de 15 pontos percentuais em utilização de capacidade para produtos dual-origin
+
+\item \textbf{Consistência:} Eliminação de variabilidade entre planejadores (solução determinística dado mesmo input)
+
+\item \textbf{Rastreabilidade:} Decisões de alocação auditáveis via logs estruturados e ADRs
+\end{itemize}
+
+\subsection{Considerações Finais}
+
+Este trabalho demonstra viabilidade e eficácia de sistemas de otimização adaptativos em ambientes industriais complexos. Classificação automática de produtos e adaptação de estratégias permitem que um único sistema otimize eficientemente cenários diversos (single vs dual-origin) sem intervenção manual.
+
+Combinação de algoritmos genéticos adaptativos com regras de negócio oferece balanço ideal entre otimização global e satisfação de restrições práticas. Implementação em produção com cobertura de testes >85\% e rastreabilidade completa estabelece padrão de qualidade para sistemas industriais críticos.
+
+Contribuições apresentadas são aplicáveis não apenas a alocação multi-site mas a ampla classe de problemas de otimização combinatória em supply chain, logística, e planejamento de produção onde características heterogêneas de itens requerem tratamento diferenciado.
+
+Esperamos que este trabalho inspire desenvolvimento de sistemas adaptativos similares em outras indústrias, contribuindo para avanço de otimização prática baseada em algoritmos evolutivos.

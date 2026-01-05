@@ -1,0 +1,79 @@
+A indústria eletrônica moderna enfrenta desafios complexos na gestão de cadeias de suprimentos globais, onde produtos são fabricados em múltiplos sites e distribuídos para diversos clientes estratégicos (Key Accounts). O problema de \textit{alocação multi-site} consiste em determinar quanto de cada produto deve ser produzido em cada site e distribuído para cada cliente, respeitando restrições de capacidade de produção, demanda, e objetivos de negócio como o balanceamento de inventário.
+
+\subsection{Contexto e Motivação}
+
+No contexto da indústria de eletrônicos de consumo, especificamente na fabricação de dispositivos móveis, a alocação eficiente torna-se crítica devido a:
+
+\begin{itemize}
+\item \textbf{Múltiplos Sites de Produção:} Produtos podem ser fabricados em diferentes localizações geográficas (e.g., Jaguariúna e Manaus no Brasil), cada uma com capacidades e custos distintos.
+
+\item \textbf{Clientes Estratégicos:} Operadoras de telecomunicações (Key Accounts) possuem demandas específicas, prioridades diferenciadas, e expectativas de níveis de serviço.
+
+\item \textbf{Restrições Temporais:} Planejamento semanal com horizonte de 5 semanas, requerendo alocações que minimizem estoques excessivos enquanto garantem disponibilidade.
+
+\item \textbf{Weeks of Inventory (WOI):} Métrica crítica de negócio que mede quantas semanas de estoque estão disponíveis considerando taxa de vendas, devendo ser mantida em níveis ótimos (tipicamente 4-8 semanas).
+
+\item \textbf{Caracterização de Produtos:} Produtos single-origin (fabricados em apenas um site) e dual-origin (fabricados em múltiplos sites) requerem estratégias de alocação distintas.
+\end{itemize}
+
+\subsection{Problema}
+
+O problema pode ser formalmente descrito como:
+
+\textbf{Dado:}
+\begin{itemize}
+\item Conjunto de produtos $P = \{p_1, p_2, \ldots, p_n\}$
+\item Conjunto de sites de produção $S = \{JAG, MAN\}$
+\item Conjunto de clientes $K = \{k_1, k_2, \ldots, k_m\}$
+\item Horizonte de planejamento $W = \{w_1, w_2, \ldots, w_5\}$ (5 semanas)
+\item Capacidade de produção $cap_{s,w}$ para cada site $s$ e semana $w$
+\item Demanda $dem_{k,p,w}$ de cada cliente $k$ para produto $p$ na semana $w$
+\item Parâmetros WOI: estoque atual, vendas históricas, ativações previstas
+\end{itemize}
+
+\textbf{Determinar:}
+\begin{itemize}
+\item Alocação $alloc_{s,k,p,w} \in \mathbb{Z}^+$ indicando quantidade do produto $p$ produzida no site $s$ para cliente $k$ na semana $w$
+\end{itemize}
+
+\textbf{Sujeito a:}
+\begin{align}
+\sum_{k,p} alloc_{s,k,p,w} &\leq cap_{s,w}, \quad \forall s,w \label{eq:capacity} \\
+\sum_{s,w} alloc_{s,k,p,w} &\geq dem_{k,p}, \quad \forall k,p \label{eq:demand} \\
+alloc_{s,k,p,w} &\in \{0\} \cup [50, \infty), \quad \forall s,k,p,w \label{eq:minimum} \\
+WOI_{k,p} &\in [4, 8], \quad \forall k,p \label{eq:woi}
+\end{align}
+
+Onde \eqref{eq:capacity} garante que alocações não excedem capacidade de produção, \eqref{eq:demand} busca atender demandas dos clientes, \eqref{eq:minimum} impõe lote mínimo de 50 unidades (restrição logística), e \eqref{eq:woi} objetiva manter WOI em faixa saudável.
+
+\subsection{Complexidade}
+
+Este problema é NP-difícil devido a:
+\begin{enumerate}
+\item Múltiplas restrições conflitantes (capacidade vs demanda vs WOI)
+\item Espaço de busca exponencial: $O(|S|^{|K| \times |P| \times |W|})$
+\item Restrições não-lineares (WOI depende de alocações acumuladas e vendas futuras)
+\item Necessidade de balanceamento entre sites (cross-site supply)
+\end{enumerate}
+
+\subsection{Contribuições}
+
+Este trabalho apresenta as seguintes contribuições:
+
+\begin{enumerate}
+\item \textbf{Classificação Automática de Produtos:} Algoritmo que detecta produtos single-origin vs dual-origin e adapta estratégia de otimização automaticamente.
+
+\item \textbf{Algoritmo Genético Adaptativo:} GA com taxas de crossover e mutação que se ajustam dinamicamente baseadas em geração atual e diversidade da população, incluindo fase de exploração inicial.
+
+\item \textbf{Sistema Híbrido:} Combinação de GA para otimização global com regras de negócio para priorização (LOM > Key Accounts > Retail) e distribuição baseada em WOI.
+
+\item \textbf{Fine-Tuning Pós-GA:} Algoritmo determinístico que corrige violações de restrições mantendo totais de alocação.
+
+\item \textbf{Implementação em Produção:} Sistema operacional em Google Cloud Platform processando alocações reais com >85\% cobertura de testes e rastreabilidade completa.
+
+\item \textbf{Validação Empírica:} Avaliação em dataset real de 110 produtos, demonstrando 75-85\% de utilização para produtos dual-origin.
+\end{enumerate}
+
+\subsection{Organização do Artigo}
+
+O restante deste artigo está organizado da seguinte forma: Seção~\ref{sec:trabalhos} revisa trabalhos relacionados em otimização de supply chain e algoritmos genéticos; Seção~\ref{sec:metodologia} descreve a metodologia proposta incluindo formulação matemática e arquitetura do sistema; Seção~\ref{sec:implementacao} detalha a implementação incluindo estruturas de dados e algoritmos; Seção~\ref{sec:experimentos} apresenta experimentos e resultados em dados reais; e Seção~\ref{sec:conclusao} conclui com discussão e trabalhos futuros.

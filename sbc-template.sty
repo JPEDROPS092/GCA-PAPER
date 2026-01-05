@@ -1,0 +1,77 @@
+% SBC Template Style File (Simplified Version)
+% For full official template, download from: https://www.sbc.org.br/
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{sbc-template}[2024/01/01 SBC Template]
+
+% Page layout
+\RequirePackage[a4paper, margin=3cm]{geometry}
+\RequirePackage[T1]{fontenc}
+\RequirePackage{times}
+
+% Two column layout
+\RequirePackage{multicol}
+
+% Headers and footers
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\itshape\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Title formatting
+\renewcommand{\maketitle}{%
+  \twocolumn[%
+    \begin{center}%
+      \vspace*{1cm}%
+      {\LARGE\bfseries\@title\par}%
+      \vspace{0.5cm}%
+      {\large\@author\par}%
+      \vspace{0.3cm}%
+      {\small\@address\par}%
+      \vspace{1cm}%
+    \end{center}%
+  ]%
+}
+
+% Author and address commands
+\def\email#1{\texttt{#1}}
+\def\address#1{\def\@address{#1}}
+\def\@address{}
+
+% Section formatting
+\RequirePackage{titlesec}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\itshape}{\thesubsubsection.}{0.5em}{}
+
+% Abstract environment for Portuguese
+\renewenvironment{abstract}{%
+  \small
+  \begin{center}%
+    \textbf{Resumo}%
+  \end{center}%
+  \quotation
+}{%
+  \endquotation
+}
+
+% Abstract environment for English
+\newenvironment{abstract}[1][]{%
+  \small
+  \begin{center}%
+    \textbf{Abstract}%
+  \end{center}%
+  \quotation
+}{%
+  \endquotation
+}
+
+% Bibliography style
+\bibliographystyle{sbc}
+
+% Caption formatting
+\RequirePackage[font=small,labelfont=bf]{caption}
+
+\endinput

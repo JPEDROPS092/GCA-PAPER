@@ -1,0 +1,90 @@
+% Diagrama de Arquitetura do Sistema
+\begin{tikzpicture}[
+  node distance=1.5cm and 2cm,
+  component/.style={
+    rectangle,
+    draw=blue!60,
+    fill=blue!10,
+    thick,
+    minimum width=3cm,
+    minimum height=1.2cm,
+    align=center,
+    rounded corners=3pt
+  },
+  dataflow/.style={
+    rectangle,
+    draw=green!60,
+    fill=green!10,
+    thick,
+    minimum width=2.5cm,
+    minimum height=0.8cm,
+    align=center
+  },
+  external/.style={
+    cylinder,
+    draw=orange!60,
+    fill=orange!10,
+    thick,
+    minimum width=2cm,
+    minimum height=1.2cm,
+    align=center,
+    shape border rotate=90,
+    aspect=0.25
+  },
+  arrow/.style={
+    ->,
+    >=stealth,
+    thick,
+    draw=black!70
+  }
+]
+
+% External Data Sources (Top)
+\node[external] (bigquery) at (0,6) {BigQuery\\Data Warehouse};
+\node[external] (gcs) at (5,6) {Google Cloud\\Storage};
+
+% Input Layer
+\node[dataflow] (input) at (2.5,4) {Allocation Request\\(Product, KA, Month)};
+
+% Optimizer Layer
+\node[component] (optimizer) at (2.5,2.5) {Allocation Optimizer\\(Product Classifier)};
+
+% Core Processing Layer
+\node[component] (ga) at (-2,0.5) {Genetic Algorithm\\(Adaptive)};
+\node[component] (dealDist) at (2.5,0.5) {Deal Distribution\\(WOI-based)};
+\node[component] (fineTune) at (7,0.5) {Fine-Tuning\\(Post-processing)};
+
+% Output Layer
+\node[dataflow] (output) at (2.5,-1.5) {Allocation Results\\(CSV/JSON)};
+
+% Results Storage (Bottom)
+\node[external] (results) at (2.5,-3) {GCS Bucket\\(Results)};
+
+% Arrows - Data Flow
+\draw[arrow] (bigquery) -- node[right,font=\footnotesize] {Historical Data} (input);
+\draw[arrow] (input) -- node[right,font=\footnotesize] {Request} (optimizer);
+
+\draw[arrow] (optimizer) -- node[above,font=\footnotesize,sloped] {Single-Origin} (ga);
+\draw[arrow] (optimizer) -- node[above,font=\footnotesize] {Dual-Origin} (dealDist);
+\draw[arrow] (optimizer) -- node[above,font=\footnotesize,sloped] {All} (fineTune);
+
+\draw[arrow] (ga) -- (output);
+\draw[arrow] (dealDist) -- (output);
+\draw[arrow] (fineTune) -- (output);
+
+\draw[arrow] (output) -- (results);
+\draw[arrow, dashed] (gcs) -- node[right,font=\footnotesize] {Templates} (fineTune);
+
+% Legend
+\node[component, minimum width=2cm] at (9,5) {Component};
+\node[dataflow, minimum width=2cm] at (9,4) {Data Flow};
+\node[external, minimum width=1.5cm] at (9.2,3) {External};
+
+% Annotations
+\node[font=\footnotesize\itshape, text width=3cm, align=center] at (-2,-2.2) {Population: 100\\Generations: 100\\Early Stop: 25};
+
+\node[font=\footnotesize\itshape, text width=3cm, align=center] at (2.5,-2.2) {WOI Priority\\Min Block: 50\\Supply-aware};
+
+\node[font=\footnotesize\itshape, text width=3cm, align=center] at (7,-2.2) {Rounding\\Constraint Fix\\Retail Dist.};
+
+\end{tikzpicture}

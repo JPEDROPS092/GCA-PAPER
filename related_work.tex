@@ -1,0 +1,69 @@
+A otimização de cadeias de suprimentos (supply chain) e alocação de recursos em múltiplos sites tem sido extensivamente estudada na literatura. Revisamos trabalhos relevantes em três áreas principais: (1) otimização clássica de supply chain, (2) aplicação de algoritmos genéticos em problemas logísticos, e (3) gestão de inventário multi-objetivo.
+
+\subsection{Otimização de Supply Chain}
+
+\citet{chopra2015supply} apresentam uma visão abrangente de problemas de otimização em cadeias de suprimentos, destacando o trade-off fundamental entre eficiência operacional e nível de serviço. Métodos tradicionais como programação linear \cite{dantzig1963linear} e programação inteira mista (MIP) \cite{wolsey1999integer} são amplamente utilizados para problemas de menor escala.
+
+\citet{simchi2005designing} propõem um framework para design de redes de supply chain considerando incertezas, utilizando programação estocástica. No entanto, a complexidade computacional cresce exponencialmente com o número de cenários, limitando aplicabilidade em tempo real.
+
+Para problemas de grande escala, abordagens heurísticas têm se mostrado mais práticas. \citet{melo2009facility} revisam métodos de localização de facilities e alocação, identificando algoritmos genéticos como alternativa promissora para problemas NP-difíceis.
+
+\subsection{Algoritmos Genéticos em Logística}
+
+\citet{goldberg1989genetic} estabeleceram fundamentos teóricos de GAs, demonstrando convergência sob certas condições. Aplicações em logística incluem:
+
+\textbf{Roteamento de Veículos:} \citet{baker1987genetic} aplicaram GAs para Vehicle Routing Problem (VRP), utilizando representação por permutação e crossover PMX (Partially Mapped Crossover). Resultados mostraram soluções 15-20\% melhores que heurísticas gulosas.
+
+\textbf{Planejamento de Produção:} \citet{chen2003genetic} propõem GA para scheduling multi-factory com setup times, utilizando elitismo e adaptive mutation. Obtiveram makespan 12\% melhor que branch-and-bound em tempo 100x menor.
+
+\textbf{Gestão de Inventário:} \citet{pan2008novel} desenvolveram GA híbrido para inventory routing problem, combinando GA com busca local. Demonstraram superioridade sobre Simulated Annealing em instâncias com >100 clientes.
+
+No entanto, trabalhos anteriores raramente consideram:
+\begin{itemize}
+\item Adaptação automática de parâmetros durante evolução
+\item Integração de restrições de negócio complexas (WOI)
+\item Classificação de produtos para estratégias diferenciadas
+\item Fine-tuning pós-otimização para garantir viabilidade
+\end{itemize}
+
+\subsection{Gestão de Inventário Multi-Objetivo}
+
+Weeks of Inventory (WOI) é métrica crítica em indústrias de alta tecnologia. \citet{cachon2012matching} analisam trade-off entre inventário e disponibilidade, propondo modelos analíticos para determinar targets ótimos.
+
+\citet{simchi2013operations} descrevem métricas de desempenho em supply chain, incluindo inventory turnover, fill rate, e WOI. Destacam importância de balancear múltiplos objetivos.
+
+\citet{silver2016inventory} apresentam modelos clássicos de gestão de estoque (EOQ, $(r,Q)$ policy), mas focam em single-item single-location. Extensões para múltiplos sites são limitadas.
+
+\textbf{Abordagens Multi-Objetivo:} \citet{coello2007evolutionary} revisam algoritmos evolutivos multi-objetivo (MOEAs), incluindo NSGA-II \cite{deb2002fast} e SPEA2 \cite{zitzler2001spea2}. Estes métodos buscam fronteira de Pareto entre objetivos conflitantes.
+
+\citet{mota2015towards} aplicam NSGA-II para supply chain network design com objetivos de custo e tempo de resposta. Demonstram que MOEAs permitem explorar trade-offs de forma mais rica que abordagens weighted sum.
+
+\subsection{Lacunas na Literatura}
+
+Apesar dos avanços, identificamos lacunas importantes:
+
+\begin{enumerate}
+\item \textbf{Ausência de Sistemas Adaptativos:} Trabalhos existentes utilizam parâmetros fixos de GA, não se adaptando a características de produtos (single vs dual-origin).
+
+\item \textbf{Integração de Regras de Negócio:} Literatura foca em otimização pura, mas sistemas industriais requerem incorporação de prioridades de clientes e políticas empresariais.
+
+\item \textbf{WOI como Restrição:} WOI é tipicamente tratado como objetivo secundário, não como restrição hard que deve ser satisfeita.
+
+\item \textbf{Validação em Produção:} Poucos trabalhos reportam implantação em ambientes reais com rastreabilidade e infraestrutura de testes.
+
+\item \textbf{Cross-Site Optimization:} Gestão de produtos fabricados em múltiplos sites com estratégias diferenciadas é pouco explorada.
+\end{enumerate}
+
+\subsection{Posicionamento do Trabalho}
+
+Nossa abordagem difere de trabalhos anteriores ao:
+\begin{itemize}
+\item Propor classificação automática de produtos para otimização adaptativa
+\item Implementar GA com parâmetros adaptativos baseados em diversidade
+\item Integrar WOI como restrição de alta prioridade via penalizações
+\item Desenvolver fine-tuning pós-GA para garantir viabilidade
+\item Validar em sistema de produção com testes abrangentes (>85\% coverage)
+\item Documentar decisões arquiteturais via ADRs para rastreabilidade
+\end{itemize}
+
+Enquanto \citet{pan2008novel} focam em routing e \citet{chen2003genetic} em scheduling, nosso trabalho aborda alocação multi-site com características industriais específicas (WOI, prioridades de KA, lotes mínimos), preenchendo gap importante entre teoria e prática.

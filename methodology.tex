@@ -1,0 +1,237 @@
+Nossa metodologia combina três componentes principais: (1) classificador automático de produtos, (2) algoritmo genético adaptativo, e (3) distribuidor baseado em WOI. A Figura~\ref{fig:architecture} ilustra a arquitetura geral do sistema.
+
+\subsection{Arquitetura do Sistema}
+
+O sistema segue arquitetura modular composta por:
+
+\begin{figure}[htb]
+\centering
+\input{figures/architecture}
+\caption{Arquitetura do sistema de alocação adaptativa multi-site}
+\label{fig:architecture}
+\end{figure}
+
+\textbf{Módulo de Classificação (Allocation Optimizer):}
+Analisa dados históricos de produção para cada produto $p \in P$ e classifica como:
+\begin{align*}
+type(p) = \begin{cases}
+SINGLE\_JAG & \text{se } |records_{JAG}(p)| > 0 \land |records_{MAN}(p)| = 0 \\
+SINGLE\_MAN & \text{se } |records_{JAG}(p)| = 0 \land |records_{MAN}(p)| > 0 \\
+DUAL\_ORIGIN & \text{se } |records_{JAG}(p)| > 0 \land |records_{MAN}(p)| > 0
+\end{cases}
+\end{align*}
+
+Para produtos dual-origin, calcula razão de balanceamento:
+\begin{equation}
+balance\_ratio(p) = \frac{||records_{JAG}(p)| - |records_{MAN}(p)||}{max(|records_{JAG}(p)|, |records_{MAN}(p)|)}
+\end{equation}
+
+Com base nesta razão, recomenda estratégia de sequência:
+\begin{align*}
+sequence(p) = \begin{cases}
+\text{``JAG <> MAN''} & \text{se } balance\_ratio(p) < 0.2 \\
+\text{``JAG > MAN''} & \text{se } \frac{|records_{JAG}(p)|}{|records_{MAN}(p)|} > 1.5 \\
+\text{``JAG < MAN''} & \text{se } \frac{|records_{MAN}(p)|}{|records_{JAG}(p)|} > 1.5 \\
+\text{``JAG <> MAN''} & \text{caso contrário}
+\end{cases}
+\end{align*}
+
+\textbf{Módulo de Otimização (Genetic Algorithm):}
+Aplica algoritmo genético adaptativo para determinar alocações que otimizam múltiplos objetivos considerando restrições.
+
+\textbf{Módulo de Distribuição (Deal Distribution):}
+Redistribui alocações de deals considerando prioridade WOI e disponibilidade de capacidade.
+
+\subsection{Formulação Matemática Detalhada}
+
+\subsubsection{Função Objetivo}
+
+Formulamos problema como minimização de função de fitness com múltiplas penalizações:
+
+\begin{equation}
+minimize \quad f(alloc) = \sum_{i=1}^{5} penalty_i(alloc)
+\end{equation}
+
+Onde as penalizações são:
+
+\textbf{1. Penalização por Subalocação de LOM:}
+\begin{equation}
+penalty_1 = \sum_{k \in LOM} max(0, dem_k - \sum_{s,w} alloc_{s,k,w}) \times 1000
+\end{equation}
+
+\textbf{2. Penalização por Subalocação de Entered:}
+\begin{equation}
+penalty_2 = \sum_{k \in KA} max(0, entered_k - \sum_{s,w} alloc_{s,k,w}) \times 1000
+\end{equation}
+
+\textbf{3. Penalização por Excesso de Capacidade:}
+\begin{equation}
+penalty_3 = \sum_{s,w} max(0, \sum_{k} alloc_{s,k,w} - cap_{s,w}) \times 10000
+\end{equation}
+
+\textbf{4. Penalização por Alocação em Semana Sem Capacidade:}
+\begin{equation}
+penalty_4 = \sum_{s,w: cap_{s,w}=0} \sum_{k} alloc_{s,k,w} \times 50000
+\end{equation}
+
+\textbf{5. Penalização por Lotes Pequenos:}
+\begin{equation}
+penalty_5 = \sum_{\substack{s,k,w \\ 0 < alloc_{s,k,w} < 50}} (50 - alloc_{s,k,w}) \times 1000
+\end{equation}
+
+\subsubsection{Cálculo de WOI}
+
+Weeks of Inventory é calculado recursivamente por semana:
+
+\begin{equation}
+WOI_{k,w} = \frac{estoque\_atual_{k,w} - ativ\_acum_{k,w}}{vendas\_semanais_k}
+\end{equation}
+
+Onde:
+\begin{align*}
+estoque\_atual_{k,w} &= sell\_in\_inicial_k + \sum_{w'=1}^{w} alloc_{k,w'} \\
+ativ\_acum_{k,w} &= ativ\_inicial_k + \sum_{w'=1}^{w} \frac{ativ\_mensais_k}{4} \\
+vendas\_semanais_k &= \frac{ativ\_mensais_k}{4}
+\end{align*}
+
+\subsection{Algoritmo Genético Adaptativo}
+
+O Algorithm~\ref{alg:adaptive_ga} apresenta pseudo-código do GA proposto.
+
+\begin{algorithm}[htb]
+\caption{Algoritmo Genético Adaptativo}
+\label{alg:adaptive_ga}
+\begin{algorithmic}[1]
+\REQUIRE $POP\_SIZE=100$, $MAX\_GEN=100$, $ELITE\_SIZE=5$, $EARLY\_STOP=25$
+\STATE $population \leftarrow$ \textsc{InitializePopulation}($POP\_SIZE$)
+\STATE $best\_fitness\_history \leftarrow []$
+\STATE $generations\_no\_improve \leftarrow 0$
+\FOR{$gen = 1$ \TO $MAX\_GEN$}
+    \STATE \textsc{EvaluateFitness}($population$)
+    \STATE $elites \leftarrow$ \textsc{SelectBest}($population$, $ELITE\_SIZE$)
+    \STATE $diversity \leftarrow$ \textsc{CalculateDiversity}($population$)
+
+    \IF{$gen < 10$}
+        \STATE $mut\_rate \leftarrow 0.5$ \COMMENT{Exploration phase}
+    \ELSE
+        \STATE $mut\_rate \leftarrow$ \textsc{AdaptiveMutationRate}($gen$, $MAX\_GEN$, $diversity$)
+    \ENDIF
+
+    \STATE $cx\_rate \leftarrow$ \textsc{AdaptiveCrossoverRate}($gen$, $MAX\_GEN$)
+
+    \STATE $offspring \leftarrow$ \textsc{Select}($population$, $POP\_SIZE - ELITE\_SIZE$)
+    \STATE $offspring \leftarrow$ \textsc{Crossover}($offspring$, $cx\_rate$)
+    \STATE $offspring \leftarrow$ \textsc{Mutate}($offspring$, $mut\_rate$)
+
+    \STATE $population \leftarrow offspring \cup elites$
+
+    \STATE $best \leftarrow$ \textsc{GetBest}($population$)
+    \STATE $best\_fitness\_history$.append($best.fitness$)
+
+    \IF{$best.fitness \geq best\_fitness\_history[-2]$}
+        \STATE $generations\_no\_improve \leftarrow generations\_no\_improve + 1$
+    \ELSE
+        \STATE $generations\_no\_improve \leftarrow 0$
+    \ENDIF
+
+    \IF{$generations\_no\_improve \geq EARLY\_STOP$ \OR $diversity < 10^{-5}$}
+        \STATE \textbf{break}
+    \ENDIF
+\ENDFOR
+\RETURN \textsc{FineTune}(\textsc{GetBest}($population$))
+\end{algorithmic}
+\end{algorithm}
+
+\subsubsection{Representação do Indivíduo}
+
+Cada indivíduo é representado como vetor unidimensional:
+\begin{equation}
+individual = [alloc_{1,1}, alloc_{1,2}, \ldots, alloc_{n\_customers, n\_weeks}]
+\end{equation}
+
+Com tamanho $n\_customers \times n\_weeks$, que é então reshapeado para matriz $(n\_customers \times n\_weeks)$ durante avaliação.
+
+\subsubsection{Geração da População Inicial}
+
+Utilizamos heurística construtiva gulosa para gerar população inicial de alta qualidade:
+
+\begin{enumerate}
+\item \textbf{Fase 1 - Prioridade LOM (MMICOM\_BR):}
+\begin{equation}
+alloc_{LOM,w} = \textsc{AllocateProportionally}(dem_{LOM}, cap_w)
+\end{equation}
+
+\item \textbf{Fase 2 - Key Accounts com Balanceamento WOI:}
+Para cada semana $w$, calcula WOI mínimo e máximo possível:
+\begin{align}
+WOI_{min} &= max_k \left( \frac{(estoque_k + 1 - ativ_k) \times 4}{vendas_k} - 1 \right) \\
+WOI_{max} &= \frac{cap\_disponivel_w - \sum_k (ativ_k - estoque_k - 1)}{\sum_k vendas_k / 4} - 1
+\end{align}
+
+Aloca quantidade que equilibra WOI:
+\begin{equation}
+alloc_{k,w} = (W + 1) \times \frac{vendas_k}{4} + (ativ_k - estoque_k - 1)
+\end{equation}
+onde $W = max(WOI_{min}, WOI_{max})$.
+
+\item \textbf{Fase 3 - Retail (RETAIL\_BRA):}
+Aloca capacidade residual.
+\end{enumerate}
+
+\subsubsection{Taxas Adaptativas}
+
+\textbf{Crossover Rate:}
+\begin{equation}
+cx\_rate(gen) = 1.0 - 0.5 \times \frac{gen}{MAX\_GEN}
+\end{equation}
+
+Varia linearmente de 1.0 (100\%) na geração 1 para 0.5 (50\%) na última geração, promovendo exploração inicial e refinamento posterior.
+
+\textbf{Mutation Rate:}
+\begin{equation}
+mut\_rate(gen, diversity) = \begin{cases}
+base\_rate \times 2 & \text{se } diversity < 10^{-3} \\
+base\_rate \times 1.5 & \text{se } gen < \frac{MAX\_GEN}{2} \\
+base\_rate \times 0.5 & \text{caso contrário}
+\end{cases}
+\end{equation}
+
+Onde $base\_rate = 0.2$. Taxa aumenta quando diversidade é baixa (escape de mínimos locais) ou na primeira metade (exploração).
+
+\subsection{Fine-Tuning Pós-Otimização}
+
+Após GA, aplicamos fine-tuning determinístico para garantir:
+
+\begin{enumerate}
+\item \textbf{Arredondamento:} Arredonda alocações para múltiplos de 10 (exceto última semana com alocação).
+
+\item \textbf{Preservação de Totais:} Mantém $\sum_w alloc_{k,w}$ constante ajustando última semana significativa.
+
+\item \textbf{Distribuição Retail:} Aloca capacidade residual para RETAIL\_BRA respeitando capacidade semanal.
+
+\item \textbf{Correção de Overshoots:} Remove alocações que excedem demanda do cliente.
+\end{enumerate}
+
+\subsection{Distribuição Baseada em WOI}
+
+Para produtos com deals, redistribui alocações usando prioridade WOI:
+
+\textbf{Algoritmo:}
+\begin{enumerate}
+\item Calcula $deal\_diff = deal\_total - alloc\_total - actual\_total$
+\item Identifica semanas viáveis (availability $\geq 50$ e supply $> 0$)
+\item Para cada semana, calcula prioridade:
+\begin{equation}
+priority(w) = \begin{cases}
+1.5 & \text{se } WOI_{current,w} \leq min(WOI_{outros,w}) \\
+1.0 & \text{se } WOI_{current,w} \leq avg(WOI_{outros,w}) \\
+0.7 & \text{caso contrário}
+\end{cases}
+\end{equation}
+
+\item Ordena semanas por (WOI crescente, prioridade decrescente)
+\item Aloca em blocos de 50 unidades quando possível
+\item Distribui resíduo unit-by-unit priorizando semanas com maior remainder
+\end{enumerate}
+
+Este método favorece alocações em semanas onde cliente tem WOI mais baixo comparado a outros, equilibrando inventário entre clientes.

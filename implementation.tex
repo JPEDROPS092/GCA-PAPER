@@ -1,0 +1,355 @@
+O sistema foi implementado em Python 3.11 e implantado no Google Cloud Platform (GCP), processando alocações reais para uma fabricante de eletrônicos. Esta seção descreve aspectos técnicos da implementação, arquitetura de software, e infraestrutura de produção.
+
+\subsection{Stack Tecnológico}
+
+\textbf{Core:}
+\begin{itemize}
+\item \textbf{Python 3.11:} Linguagem principal
+\item \textbf{NumPy 1.24+:} Operações matriciais e vetorizadas
+\item \textbf{Pandas 2.0+:} Manipulação de dados e DataFrames
+\item \textbf{DEAP 1.4+:} Framework para algoritmos evolutivos
+\end{itemize}
+
+\textbf{API e Serviços:}
+\begin{itemize}
+\item \textbf{FastAPI 0.104+:} Framework REST API assíncrono
+\item \textbf{Pydantic 2.0+:} Validação de dados e modelos
+\item \textbf{Uvicorn:} Servidor ASGI de alto desempenho
+\end{itemize}
+
+\textbf{Cloud Infrastructure:}
+\begin{itemize}
+\item \textbf{Google Cloud Storage:} Persistência de resultados
+\item \textbf{BigQuery:} Data warehouse para dados históricos
+\item \textbf{Cloud Run:} Deployment containerizado
+\end{itemize}
+
+\textbf{Testing e Quality:}
+\begin{itemize}
+\item \textbf{Pytest:} Framework de testes (>85\% coverage)
+\item \textbf{Coverage.py:} Análise de cobertura de testes
+\end{itemize}
+
+\subsection{Estrutura de Código}
+
+O código segue princípios Clean Code e SOLID, organizado modularmente:
+
+\begin{verbatim}
+projeto/
+├── genetic_algorithm.py       # GA adaptativo
+├── allocation_optimizer.py    # Classificador produtos
+├── deal_distribution.py       # Distribuidor WOI
+├── models.py                  # Modelos Pydantic
+├── main.py                    # Pipeline principal
+├── utils.py                   # Funções auxiliares
+└── test/                      # Suite de testes
+    ├── unit/                  # Testes unitários
+    ├── api/                   # Testes API
+    ├── e2e/                   # Testes end-to-end
+    └── helpers/               # Fixtures e helpers
+\end{verbatim}
+
+\subsection{Algoritmo Genético - Detalhes de Implementação}
+
+\subsubsection{Configuração DEAP}
+
+Utilizamos framework DEAP com configuração personalizada:
+
+\begin{verbatim}
+# Fitness como minimização
+creator.create("FitnessMin",
+               base.Fitness,
+               weights=(-1.0,))
+
+# Indivíduo como lista com fitness
+creator.create("Individual",
+               list,
+               fitness=creator.FitnessMin)
+
+# Toolbox com operadores customizados
+toolbox = base.Toolbox()
+toolbox.register("individual",
+                 tools.initIterate,
+                 creator.Individual,
+                 create_individual)
+toolbox.register("population",
+                 tools.initRepeat,
+                 list,
+                 toolbox.individual)
+toolbox.register("evaluate", eval_allocation)
+toolbox.register("mate", tools.cxUniform, indpb=0.5)
+toolbox.register("mutate",
+                 tools.mutUniformInt,
+                 low=0,
+                 up=max(customer_request),
+                 indpb=0.2)
+toolbox.register("select",
+                 tools.selTournament,
+                 tournsize=3)
+\end{verbatim}
+
+\subsubsection{Função de Inicialização}
+
+Heurística construtiva implementada em \texttt{create\_individual()}:
+
+\textbf{Principais Componentes:}
+\begin{enumerate}
+\item \texttt{allocate\_proportionally\_iterative()}: Distribui demanda proporcionalmente à capacidade semanal usando water-filling algorithm
+
+\item \texttt{allocate\_supply\_per\_week()}: Aloca para Key Accounts baseado em cálculo WOI
+
+\item \texttt{distribute\_allocations\_across\_weeks()}: Distribui alocações finais priorizando blocos $\geq 50$
+
+\item \texttt{reserve\_priority\_supply()}: Reserva capacidade para MMICOM\_BR
+
+\item \texttt{adjust\_excess\_allocation()}: Corrige alocações que excedem capacidade semanal
+\end{enumerate}
+
+\subsubsection{Otimizações de Performance}
+
+\textbf{Vetorização NumPy:}
+Operações matriciais vetorizadas reduzem tempo de processamento:
+
+\begin{verbatim}
+# Ao invés de loops aninhados
+allocation_matrix = np.zeros((n_customers, n_weeks))
+proportions = supply / total_supply
+initial_allocation = (demand * proportions).astype(int)
+allocation = np.minimum(initial_allocation, supply)
+\end{verbatim}
+
+\textbf{Early Stopping:}
+Interrompe evolução quando:
+\begin{itemize}
+\item 25 gerações consecutivas sem melhoria de fitness
+\item Diversidade populacional $< 10^{-5}$
+\end{itemize}
+
+Na prática, converge em média em 75 gerações de 100 máximas, economizando 25\% de tempo.
+
+\textbf{Elitismo Eficiente:}
+Preserva top 5\% da população usando \texttt{tools.selBest()}, garantindo soluções não degenerarem.
+
+\subsection{Allocation Optimizer - Classificação de Produtos}
+
+Implementado em \texttt{allocation\_optimizer.py} como classe \texttt{AllocationOptimizer}:
+
+\textbf{Workflow:}
+\begin{enumerate}
+\item \textbf{Análise:} \texttt{\_analyze\_products()} conta registros JAG/MAN por produto
+\item \textbf{Classificação:} \texttt{\_create\_product\_profile()} determina tipo (single/dual)
+\item \textbf{Estratégia:} \texttt{\_determine\_strategy()} calcula sequence recomendada
+\item \textbf{Logging:} \texttt{log\_optimization\_plan()} gera relatório estruturado
+\end{enumerate}
+
+\textbf{Dataclass ProductProfile:}
+\begin{verbatim}
+@dataclass
+class ProductProfile:
+    product: str
+    origin_type: ProductOriginType
+    jag_records: int
+    man_records: int
+    total_supply: int
+    total_demand: int
+    balance_ratio: float
+    enable_cross_site: bool
+    recommended_sequence: str
+    expected_utilization: float
+\end{verbatim}
+
+\subsection{API REST}
+
+Dois endpoints principais implementados em \texttt{main.py}:
+
+\subsubsection{POST /run-sync}
+
+Execução síncrona com resposta imediata:
+
+\textbf{Request Body (Pydantic):}
+\begin{verbatim}
+class AllocationRequest(BaseModel):
+    product: list[str]
+    ka_id: list[int]
+    month_list: list[str]
+    site_supply: bool
+    sequence: SiteSupplySequence
+\end{verbatim}
+
+\textbf{Response:}
+\begin{verbatim}
+{
+  "status": "success",
+  "message": "Allocation completed",
+  "run_duration_seconds": 127.45,
+  "files_generated": [
+    "gs://bucket/final_allocation.csv",
+    "gs://bucket/final_allocation.json"
+  ],
+  "metrics": {
+    "total_products": 12,
+    "total_allocations": 480,
+    "supply_jag_utilization_pct": 87.5
+  }
+}
+\end{verbatim}
+
+\subsubsection{POST /run-async}
+
+Execução assíncrona com background task:
+
+\begin{verbatim}
+@app.post("/run-async")
+async def run_allocation_async(
+    request: AllocationRequest,
+    background_tasks: BackgroundTasks
+):
+    task_id = str(uuid.uuid4())
+    background_tasks.add_task(
+        run_allocation_pipeline_task,
+        request
+    )
+    return {
+        "status": "accepted",
+        "task_id": task_id,
+        "message": "Processing started"
+    }
+\end{verbatim}
+
+\subsection{Testing Infrastructure}
+
+Infraestrutura de testes organizada seguindo Clean Architecture:
+
+\textbf{Coverage por Módulo:}
+\begin{table}[htb]
+\centering
+\begin{tabular}{lcc}
+\toprule
+\textbf{Módulo} & \textbf{Coverage (\%)} & \textbf{Testes} \\
+\midrule
+models.py & 95 & 25+ \\
+API endpoints & 85 & 30+ \\
+genetic\_algorithm.py & 80 & 15+ \\
+allocation\_optimizer.py & 90 & 20+ \\
+deal\_distribution.py & 85 & 12+ \\
+\textbf{Total} & \textbf{>85} & \textbf{100+} \\
+\bottomrule
+\end{tabular}
+\caption{Cobertura de testes por módulo}
+\label{tab:coverage}
+\end{table}
+
+\textbf{Categorias de Testes:}
+\begin{itemize}
+\item \textbf{Unit:} Testes isolados de funções individuais
+\item \textbf{Integration:} Testes de integração entre módulos
+\item \textbf{API:} Testes de endpoints FastAPI (TestClient)
+\item \textbf{E2E:} Testes end-to-end do pipeline completo
+\end{itemize}
+
+\textbf{Fixtures Reutilizáveis (Pytest):}
+\begin{verbatim}
+@pytest.fixture
+def sample_allocation_data():
+    return TestDataFactory().create_dual_origin_data()
+
+@pytest.fixture
+def mock_bigquery_client():
+    return Mock(spec=bigquery.Client)
+\end{verbatim}
+
+\subsection{Deployment e Infraestrutura}
+
+\subsubsection{Containerização}
+
+Aplicação containerizada usando Docker:
+
+\begin{verbatim}
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+CMD ["uvicorn", "main:app",
+     "--host", "0.0.0.0",
+     "--port", "8080"]
+\end{verbatim}
+
+\subsubsection{Cloud Run Deployment}
+
+Deployment automatizado via gcloud CLI:
+
+\begin{verbatim}
+gcloud run deploy ka-allocation-api \
+    --image gcr.io/PROJECT/ka-allocation:latest \
+    --platform managed \
+    --region us-central1 \
+    --memory 4Gi \
+    --cpu 2 \
+    --timeout 600s \
+    --max-instances 10
+\end{verbatim}
+
+\textbf{Configurações de Produção:}
+\begin{itemize}
+\item \textbf{Memory:} 4GB (necessário para processar datasets grandes)
+\item \textbf{CPU:} 2 vCPUs (paralelização GA)
+\item \textbf{Timeout:} 600s (algoritmos podem levar 2-10min)
+\item \textbf{Autoscaling:} 0-10 instâncias (serverless)
+\end{itemize}
+
+\subsection{Rastreabilidade e Governança}
+
+\subsubsection{Architecture Decision Records (ADRs)}
+
+Decisões arquiteturais documentadas em ADRs versionados:
+
+\begin{itemize}
+\item \textbf{ADR-0001:} Fix DataFrame Merge Type Inconsistencies
+\item \textbf{ADR-0002:} Distribution Testing Module for Pipeline Validation
+\item \textbf{ADR-0003:} Allocation Optimizer for Adaptive Cross-Site Strategy
+\end{itemize}
+
+Cada ADR segue template padrão:
+\begin{itemize}
+\item Context (problema e motivação)
+\item Decision (solução escolhida)
+\item Consequences (trade-offs positivos e negativos)
+\item Implementation (detalhes técnicos)
+\item Status (Proposed/Accepted/Implemented)
+\end{itemize}
+
+\subsubsection{Logging Estruturado}
+
+Logging em múltiplos níveis para debugging e auditoria:
+
+\begin{verbatim}
+logger.info("="*60)
+logger.info("ALLOCATION OPTIMIZATION ANALYSIS")
+logger.info(f"Total Products: {summary['total_products']}")
+logger.info(f"Dual-Origin: {summary['dual_origin_count']}")
+logger.info(f"Expected Utilization: "
+            f"{summary['avg_expected_utilization']:.1f}%")
+logger.info("="*60)
+\end{verbatim}
+
+Permite rastreamento completo de decisões do optimizer e performance do GA.
+
+\subsection{Performance em Produção}
+
+\textbf{Métricas Observadas:}
+\begin{itemize}
+\item \textbf{Tempo de Execução:} 30-120s dependendo de \#produtos e \#meses
+\item \textbf{Memory Peak:} 2-3GB para cenários típicos
+\item \textbf{Convergência GA:} 50-100 gerações (média 75)
+\item \textbf{API Response Time:} <5s para /run-sync com produtos single
+\item \textbf{Throughput:} 10-20 requisições/hora em produção
+\end{itemize}
+
+\textbf{Otimizações Aplicadas:}
+\begin{itemize}
+\item Caching de queries BigQuery (TTL 1 hora)
+\item Lazy loading de dados (carrega apenas produtos solicitados)
+\item Connection pooling para BigQuery client
+\item Garbage collection explícito após processamento
+\end{itemize}
